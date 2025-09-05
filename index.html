@@ -1,0 +1,427 @@
+<!DOCTYPE html><html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <title>Đua Xe 3D – Dinh Độc Lập</title>
+  <style>
+    html, body { height: 100%; margin: 0; background: #0b1020; color: #fff; font-family: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif; }
+    #ui { position: fixed; inset: 0; pointer-events: none; }
+    .hud { position: absolute; left: 12px; top: 12px; background: rgba(0,0,0,.35); padding: 10px 12px; border-radius: 14px; backdrop-filter: blur(6px); box-shadow: 0 10px 30px rgba(0,0,0,.3); }
+    .hud b { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; opacity: .8 }
+    .hud div { font-size: 20px; margin-top: 6px; font-weight: 700; }
+    .right { right: 12px; left: auto; }#startOverlay, #finishOverlay, #pauseOverlay { position: fixed; inset: 0; display: grid; place-items: center; background: radial-gradient(1200px 600px at 50% -10%, rgba(255,255,255,.06), transparent 60%), linear-gradient(180deg, rgba(7,11,22,.9), rgba(7,11,22,.85)); }
+.panel { width: min(560px, 92vw); background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.08); border-radius: 20px; padding: 22px; box-shadow: 0 30px 80px rgba(0,0,0,.45); }
+.panel h1 { margin: 0 0 10px; font-size: 26px; }
+.panel p { opacity: .9; line-height: 1.5; }
+.panel .btns { display: flex; gap: 10px; margin-top: 16px; flex-wrap: wrap; }
+.btn { pointer-events: all; appearance: none; border: 0; padding: 12px 16px; border-radius: 14px; font-weight: 700; background: #6ee7ff; color: #001018; cursor: pointer; box-shadow: 0 8px 20px rgba(110,231,255,.3); }
+.btn.secondary { background: rgba(255,255,255,.12); color: #fff; box-shadow: none; border: 1px solid rgba(255,255,255,.15); }
+
+/* Mobile controls */
+#controls { position: fixed; inset: 0; pointer-events: none; }
+.pad { pointer-events: all; position: absolute; bottom: 14px; padding: 10px; display: grid; gap: 10px; grid-template-columns: repeat(2, 70px); grid-template-rows: repeat(2, 70px); }
+.btnPad { width: 70px; height: 70px; border-radius: 20px; border: 1px solid rgba(255,255,255,.2); background: rgba(255,255,255,.06); backdrop-filter: blur(8px); box-shadow: inset 0 0 0 2px rgba(255,255,255,.04); }
+.pad.left { left: 14px; }
+.pad.right { right: 14px; grid-template-columns: repeat(1, 150px); grid-template-rows: repeat(2, 70px); }
+.btnBig { width: 150px; height: 70px; border-radius: 20px; border: 1px solid rgba(255,255,255,.2); background: rgba(255,255,255,.06); }
+
+#tip { position: fixed; bottom: 100px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,.5); padding: 8px 12px; border-radius: 12px; font-size: 14px; opacity: .9; }
+
+canvas { display:block; }
+
+  </style>
+</head>
+<body>
+  <div id="startOverlay">
+    <div class="panel">
+      <h1>Đua Xe 3D – Chặng Đích 30/4</h1>
+      <p>
+        Lái xe về đích thật nhanh! Ở cuối đường là mô phỏng <b>cổng Dinh Độc Lập</b>. Khi cán vạch đích, một chiếc
+        <b>xe tăng</b> lịch sử sẽ xuất hiện và húc mở cổng như trong sự kiện ngày <b>30/4</b> (mô phỏng tối giản, không bạo lực đồ họa).
+      </p>
+      <p>
+        <b>Điều khiển</b>: Nghiêng máy để rẽ, giữ <em>Ga</em> để tăng tốc, <em>Phanh</em> để giảm tốc. Có nút ảo dự phòng.
+      </p>
+      <div class="btns">
+        <button id="btnStart" class="btn">Bắt đầu</button>
+        <button id="btnHow" class="btn secondary">Cách chơi</button>
+      </div>
+    </div>
+  </div>
+  <div id="finishOverlay" style="display:none">
+    <div class="panel">
+      <h1>Hoàn thành chặng!</h1>
+      <p>Thời gian: <b id="finalTime">0.00s</b> · Va chạm: <b id="finalHits">0</b></p>
+      <div class="btns">
+        <button id="btnReplay" class="btn">Chơi lại</button>
+        <button id="btnPauseClose" class="btn secondary">Đóng</button>
+      </div>
+    </div>
+  </div>
+  <div id="pauseOverlay" style="display:none">
+    <div class="panel">
+      <h1>Tạm dừng</h1>
+      <div class="btns">
+        <button id="btnResume" class="btn">Tiếp tục</button>
+        <button id="btnRestart" class="btn secondary">Chơi lại</button>
+      </div>
+    </div>
+  </div>  <div id="ui">
+    <div class="hud"><b>Tốc độ</b><div id="speed">0 km/h</div></div>
+    <div class="hud right"><b>Thời gian</b><div id="time">0.00 s</div></div>
+  </div>  <div id="controls">
+    <div class="pad left">
+      <button class="btnPad" id="btnLeft"></button>
+      <button class="btnPad" id="btnRight"></button>
+      <div style="grid-column: span 2; display:flex; gap:10px;">
+        <button class="btnBig" id="btnBrake">Phanh</button>
+        <button class="btnBig" id="btnGas">Ga</button>
+      </div>
+    </div>
+    <div class="pad right" style="display:none"></div>
+  </div>  <div id="tip" style="display:none">Nghiêng máy để rẽ · Chạm giữ nút để ga/phanh</div>  <script type="module">
+    import * as THREE from 'https://unpkg.com/three@0.160.0/build/three.module.js';
+
+    let scene, camera, renderer, clock;
+    let car, carBB, obstacles = [], obstacleBB = [], finishLine, finishBB;
+    let gate, tank, tankAnimActive = false, gateBroken = false;
+    let speed = 0, steer = 0, accel = 0, braking = 0;
+    let hits = 0, startTime = 0, playing = false, paused = false;
+
+    const UI = {
+      speed: document.getElementById('speed'),
+      time: document.getElementById('time'),
+      finalTime: document.getElementById('finalTime'),
+      finalHits: document.getElementById('finalHits'),
+      start: document.getElementById('startOverlay'),
+      finish: document.getElementById('finishOverlay'),
+      pause: document.getElementById('pauseOverlay'),
+      tip: document.getElementById('tip'),
+    };
+
+    const BTN = {
+      start: document.getElementById('btnStart'),
+      how: document.getElementById('btnHow'),
+      replay: document.getElementById('btnReplay'),
+      pauseClose: document.getElementById('btnPauseClose'),
+      resume: document.getElementById('btnResume'),
+      restart: document.getElementById('btnRestart'),
+      left: document.getElementById('btnLeft'),
+      right: document.getElementById('btnRight'),
+      gas: document.getElementById('btnGas'),
+      brake: document.getElementById('btnBrake'),
+    };
+
+    function init() {
+      scene = new THREE.Scene();
+      scene.fog = new THREE.Fog(0x0b1020, 30, 280);
+
+      camera = new THREE.PerspectiveCamera(70, innerWidth/innerHeight, 0.1, 1000);
+      camera.position.set(0, 4, -8);
+
+      renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+      renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+      renderer.setSize(innerWidth, innerHeight);
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+      document.body.appendChild(renderer.domElement);
+
+      clock = new THREE.Clock();
+
+      // Lights
+      const hemi = new THREE.HemisphereLight(0xffffff, 0x223355, 0.6);
+      scene.add(hemi);
+      const dir = new THREE.DirectionalLight(0xffffff, 0.9);
+      dir.position.set(5, 12, -8);
+      scene.add(dir);
+
+      // Ground / road
+      const roadLen = 400; // meters-ish
+      const roadGeo = new THREE.PlaneGeometry(8, roadLen, 1, 1);
+      const roadMat = new THREE.MeshStandardMaterial({ color: 0x222832, metalness: 0.1, roughness: 0.9 });
+      const road = new THREE.Mesh(roadGeo, roadMat);
+      road.rotation.x = -Math.PI/2;
+      road.position.z = -roadLen/2;
+      scene.add(road);
+
+      const laneGeo = new THREE.PlaneGeometry(0.1, roadLen);
+      const laneMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+      for (let x of [-2, 0, 2]) {
+        const lane = new THREE.Mesh(laneGeo, laneMat);
+        lane.rotation.x = -Math.PI/2;
+        lane.position.set(x, 0.01, -roadLen/2);
+        scene.add(lane);
+      }
+
+      // Side scenery
+      const grassGeo = new THREE.PlaneGeometry(200, roadLen);
+      const grassMat = new THREE.MeshStandardMaterial({ color: 0x0e2a1f, roughness: 1 });
+      const grass = new THREE.Mesh(grassGeo, grassMat);
+      grass.rotation.x = -Math.PI/2;
+      grass.position.z = -roadLen/2;
+      grass.position.y = -0.002;
+      scene.add(grass);
+
+      // Car (simple low-poly)
+      car = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.5, 2.2), new THREE.MeshStandardMaterial({ color: 0x4fd1c5 }));
+      body.position.y = 0.5;
+      const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.4, 1.0), new THREE.MeshStandardMaterial({ color: 0x94a3b8 }));
+      cabin.position.set(0, 0.9, -0.2);
+      car.add(body, cabin);
+      car.position.set(0, 0, 0);
+      scene.add(car);
+      carBB = new THREE.Box3().setFromObject(car);
+
+      // Obstacles (cones/blocks)
+      const coneGeo = new THREE.ConeGeometry(0.35, 0.9, 12);
+      const coneMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b });
+      const blockGeo = new THREE.BoxGeometry(0.9, 0.9, 0.9);
+      const blockMat = new THREE.MeshStandardMaterial({ color: 0xdb2777 });
+
+      function placeObstacle(x, z, type= 'cone') {
+        const m = type==='cone' ? new THREE.Mesh(coneGeo, coneMat) : new THREE.Mesh(blockGeo, blockMat);
+        m.position.set(x, 0.45, z);
+        scene.add(m);
+        obstacles.push(m);
+        obstacleBB.push(new THREE.Box3().setFromObject(m));
+      }
+
+      // Staggered obstacles down the road
+      for (let i=15; i<roadLen-40; i+= 12) {
+        const rowZ = -i;
+        const pattern = Math.random();
+        if (pattern < 0.33) {
+          placeObstacle(-2, rowZ, 'cone');
+          placeObstacle(0, rowZ-1.5, 'block');
+          placeObstacle(2, rowZ-0.5, 'cone');
+        } else if (pattern < 0.66) {
+          placeObstacle(-1.5, rowZ-0.8, 'block');
+          placeObstacle(1.5, rowZ-0.2, 'block');
+        } else {
+          placeObstacle(-2.5, rowZ-0.5, 'cone');
+          placeObstacle(0, rowZ-0.5, 'cone');
+          placeObstacle(2.5, rowZ-0.5, 'cone');
+        }
+      }
+
+      // Finish line
+      const lineGeo = new THREE.PlaneGeometry(8, 0.4);
+      const lineMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+      finishLine = new THREE.Mesh(lineGeo, lineMat);
+      finishLine.rotation.x = -Math.PI/2;
+      finishLine.position.set(0, 0.02, -roadLen + 12);
+      scene.add(finishLine);
+      finishBB = new THREE.Box3().setFromObject(finishLine);
+
+      // Minimalist "Cổng Dinh Độc Lập" (stylized gate)
+      const gateGroup = new THREE.Group();
+      const gateBase = new THREE.Mesh(new THREE.BoxGeometry(8, 2.5, 0.5), new THREE.MeshStandardMaterial({ color: 0xbfc3c6 }));
+      gateBase.position.set(0, 1.25, -roadLen + 5);
+      gateGroup.add(gateBase);
+      // Vertical bars
+      for (let x=-3.5; x<=3.5; x+=0.5) {
+        const bar = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.4, 0.3), new THREE.MeshStandardMaterial({ color: 0x9aa0a6 }));
+        bar.position.set(x, 1.2, -roadLen + 5);
+        gateGroup.add(bar);
+      }
+      scene.add(gateGroup);
+      gate = gateGroup;
+
+      // Tank (simple) hidden until finish
+      tank = new THREE.Group();
+      const tBody = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.7, 3.6), new THREE.MeshStandardMaterial({ color: 0x5b6b5f }));
+      tBody.position.y = 0.5;
+      const tTurret = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 0.4, 14), new THREE.MeshStandardMaterial({ color: 0x6b7b6f }));
+      tTurret.rotation.z = Math.PI/2;
+      tTurret.position.set(0, 1.0, 0.2);
+      const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 1.8, 10), new THREE.MeshStandardMaterial({ color: 0x808f84 }));
+      barrel.rotation.z = Math.PI/2;
+      barrel.position.set(1.2, 1.05, 0.15);
+      tank.add(tBody, tTurret, barrel);
+      tank.position.set(-10, 0, -roadLen + 20);
+      tank.visible = false;
+      scene.add(tank);
+
+      // Input
+      setupInputs();
+
+      window.addEventListener('resize', onResize);
+      window.addEventListener('visibilitychange', ()=>{ if (document.hidden) pauseGame(); });
+
+      // UI buttons
+      BTN.start.onclick = ()=>{ UI.start.style.display = 'none'; startGame(); };
+      BTN.how.onclick = ()=> alert('Nghiêng máy để rẽ. Giữ GA để tăng tốc, PHANH để giảm tốc. Tránh chướng ngại để về đích nhanh nhất!');
+      BTN.replay.onclick = ()=>{ UI.finish.style.display='none'; restartGame(); };
+      BTN.pauseClose.onclick = ()=>{ UI.finish.style.display='none'; };
+      BTN.resume.onclick = ()=> resumeGame();
+      BTN.restart.onclick = ()=> restartGame();
+
+      // Touch buttons
+      const hold = (el, on, off)=>{
+        let t;
+        const down = (e)=>{ e.preventDefault(); on(); clearTimeout(t); };
+        const up = (e)=>{ e.preventDefault(); off(); clearTimeout(t); };
+        el.addEventListener('touchstart', down, {passive:false});
+        el.addEventListener('touchend', up);
+        el.addEventListener('touchcancel', up);
+        el.addEventListener('mousedown', down);
+        el.addEventListener('mouseup', up);
+        el.addEventListener('mouseleave', up);
+      };
+      hold(BTN.left, ()=> steer = -1, ()=> { if (steer<0) steer = 0; });
+      hold(BTN.right, ()=> steer = 1, ()=> { if (steer>0) steer = 0; });
+      hold(BTN.gas, ()=> accel = 1, ()=> accel = 0);
+      hold(BTN.brake, ()=> braking = 1, ()=> braking = 0);
+    }
+
+    function onResize(){
+      camera.aspect = innerWidth/innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(innerWidth, innerHeight);
+    }
+
+    function setupInputs(){
+      // Tilt steering (mobile)
+      let haveOrientation = false;
+      function requestPerm(){
+        // iOS permission gate
+        const any = window.DeviceOrientationEvent;
+        if (any && typeof any.requestPermission === 'function') {
+          any.requestPermission().then(state=>{ if (state==='granted') bindOri(); });
+        } else bindOri();
+      }
+      function bindOri(){
+        window.addEventListener('deviceorientation', (e)=>{
+          haveOrientation = true;
+          // gamma: left/right tilt [-90..90]
+          const gamma = (e.gamma||0);
+          steer = Math.max(-1, Math.min(1, gamma / 25));
+        });
+      }
+      // Prompt once the game starts
+      document.body.addEventListener('click', requestPerm, { once:true });
+
+      // Keyboard fallback
+      const keys = {};
+      window.addEventListener('keydown', (e)=>{ keys[e.code]=true; if(e.code==='Escape') togglePause(); });
+      window.addEventListener('keyup', (e)=>{ keys[e.code]=false; });
+      setInterval(()=>{
+        steer = (keys['ArrowLeft']||keys['KeyA']? -1: 0) + (keys['ArrowRight']||keys['KeyD']? 1: 0);
+        accel = (keys['ArrowUp']||keys['KeyW']? 1: 0) || accel;
+        braking = (keys['ArrowDown']||keys['KeyS']? 1: 0) || braking;
+      }, 16);
+
+      // Show tip if deviceorientation not firing
+      setTimeout(()=>{ if (!haveOrientation) UI.tip.style.display='block'; }, 2000);
+    }
+
+    function startGame(){
+      playing = true; paused = false; startTime = performance.now(); hits = 0; speed = 0; steer = 0; accel = 0; braking = 0;
+      animate();
+    }
+
+    function restartGame(){
+      // Reset car position and scene dynamics
+      car.position.set(0,0,0);
+      tank.position.set(-10, 0, finishLine.position.z - 8);
+      tank.visible = false; tankAnimActive = false; gateBroken = false;
+      startGame();
+    }
+
+    function togglePause(){ paused? resumeGame(): pauseGame(); }
+    function pauseGame(){ if (!playing) return; paused = true; UI.pause.style.display='grid'; }
+    function resumeGame(){ paused = false; UI.pause.style.display='none'; }
+
+    function update(dt){
+      // Simple car physics
+      const maxSpeed = 28; // m/s ~ 100 km/h
+      const accelRate = 9; // m/s^2
+      const brakeRate = 14;
+      const drag = 0.98;
+
+      if (accel) speed += accelRate * dt;
+      if (braking) speed -= brakeRate * dt;
+      speed = Math.max(0, Math.min(maxSpeed, speed));
+      speed *= drag; // air drag
+
+      // Steering affects heading
+      const turn = steer * Math.min(0.9, speed / maxSpeed);
+      car.rotation.y -= turn * dt * 1.8;
+
+      // Move forward along -Z
+      const forward = new THREE.Vector3(0,0,-1).applyEuler(car.rotation).multiplyScalar(speed*dt);
+      car.position.add(forward);
+
+      // Keep car on road bounds
+      car.position.x = Math.max(-3.2, Math.min(3.2, car.position.x));
+
+      // Camera chase
+      const camTarget = new THREE.Vector3(car.position.x, car.position.y+2.6, car.position.z+7.5);
+      camera.position.lerp(camTarget, 0.08);
+      camera.lookAt(car.position.x, car.position.y+0.8, car.position.z-6);
+
+      // Collisions
+      carBB.setFromObject(car);
+      for (let i=0; i<obstacles.length; i++){
+        obstacleBB[i].setFromObject(obstacles[i]);
+        if (carBB.intersectsBox(obstacleBB[i])){
+          // Bounce back slightly & penalize
+          car.position.z += 1.2; speed *= 0.4; hits++;
+        }
+      }
+
+      // Finish trigger
+      finishBB.setFromObject(finishLine);
+      if (!tankAnimActive && carBB.intersectsBox(finishBB)){
+        triggerFinale();
+      }
+
+      // Tank animation: drive to gate and push it
+      if (tankAnimActive){
+        tank.visible = true;
+        const target = new THREE.Vector3(0, 0, gate.position.z);
+        const dirVec = target.clone().sub(tank.position).normalize();
+        tank.position.add(dirVec.multiplyScalar(6*dt));
+        tank.lookAt(target.x, target.y+0.5, target.z);
+        if (!gateBroken && tank.position.distanceTo(target) < 2.4){
+          gateBroken = true;
+          // Simulate gate opening (bars fall)
+          gate.children.forEach((c, idx)=>{
+            if (idx===0) return; // skip base
+            c.rotation.z = (Math.random()>.5? 1:-1) * (0.3 + Math.random()*0.6);
+            c.position.y = 0.6 + Math.random()*0.4;
+          });
+          setTimeout(showFinish, 1200);
+        }
+      }
+
+      // HUD
+      UI.speed.textContent = Math.round(speed*3.6) + ' km/h';
+      UI.time.textContent = ((performance.now()-startTime)/1000).toFixed(2) + ' s';
+    }
+
+    function triggerFinale(){
+      tankAnimActive = true;
+      // Move tank from side toward gate, player car auto-slow near finish
+      speed = Math.min(speed, 10);
+    }
+
+    function showFinish(){
+      playing = false;
+      UI.finish.style.display = 'grid';
+      UI.finalTime.textContent = ((performance.now()-startTime)/1000).toFixed(2) + ' s';
+      UI.finalHits.textContent = String(hits);
+    }
+
+    function animate(){
+      if (!playing) return;
+      requestAnimationFrame(animate);
+      if (paused) return;
+      const dt = Math.min(0.033, clock.getDelta());
+      update(dt);
+      renderer.render(scene, camera);
+    }
+
+    init();
+  </script></body>
+</html>
